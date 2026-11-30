@@ -232,7 +232,7 @@ wait_port_free "$CC_RPC" || fail "camlcoin RPC port $CC_RPC still busy after 30s
 wait_port_free "$CC_P2P" || fail "camlcoin P2P port $CC_P2P still busy after 30s"
 log "launching camlcoin (regtest) rpc=:$CC_RPC p2p=:$CC_P2P -> $CC_LOG"
 "$NODE_BIN" --network regtest --datadir "$CC_DATADIR" \
-    --port "$CC_P2P" --rpcport "$CC_RPC" --metricsport 0 >"$CC_LOG" 2>&1 &
+    --port "$CC_P2P" --rpcport "$CC_RPC" --metricsport 0 --fallbackfee 0.0002 >"$CC_LOG" 2>&1 &
 CC_PID=$!
 cc_deadline=$(( $(date +%s) + 120 ))
 while (( $(date +%s) < cc_deadline )); do
@@ -249,7 +249,22 @@ done
 cc_rpc getblockcount '[]' | grep -q '"result"' || fail "camlcoin RPC never responded within 120s"
 log "camlcoin RPC ready"
 
-# ── 4. Build a REAL spend tx with camlcoin's own wallet. ──────────────────
+# ── 4. CREATE the wallet, then build a REAL spend tx with it. ────────────
+# A freshly booted node has no wallet that can hand out an address, and that is
+# expected on both sides:
+#   * Bitcoin Core auto-creates no default wallet (src/wallet/rpc/util.cpp),
+#     so getnewaddress returns RPC_WALLET_NOT_FOUND (-18).
+#   * camlcoin registers a blank, keyless boot wallet as the "" default, so
+#     Wallet.can_get_addresses is false and getnewaddress returns Core's
+#     RPC_WALLET_ERROR (-4) "Error: This wallet has no available keys".
+# Create a keyed wallet ("grtw") first, matching blockbrew_getrawtransaction.sh;
+# camlcoin promotes it to the base-"/" default so later calls keep using "/".
+WALLET_NAME="grtw"
+CC_WC=$(cc_rpc createwallet "[\"$WALLET_NAME\"]")
+[[ "$(jget "$CC_WC" "d['result']['name']")" == "$WALLET_NAME" ]] \
+    || fail "camlcoin createwallet $WALLET_NAME failed: $(echo "$CC_WC" | head -c 200)"
+log "created wallet $WALLET_NAME (promoted to the base-\"/\" default)"
+
 # Mine 101 blocks to a wallet address (coinbase maturity), then sendtoaddress.
 ADDR=$(jget "$(cc_rpc getnewaddress '[]')" "d['result']")
 [[ "$ADDR" == bcrt1* ]] || fail "camlcoin getnewaddress did not return a bcrt1 address: '$ADDR'"
@@ -257,6 +272,11 @@ log "mining 101 blocks to $ADDR (coinbase maturity)"
 cc_rpc generatetoaddress "[101, \"$ADDR\"]" | grep -q '"result"' || fail "camlcoin generatetoaddress(101) failed"
 CC_BAL=$(jget "$(cc_rpc getbalance '[]')" "d['result']")
 log "camlcoin balance after mining: $CC_BAL"
+# Assert the spendable balance at tip 101 is exactly 50 BTC (one mature
+# coinbase: COINBASE_MATURITY+1 = 101 confirmations) so the wallet-setup fix
+# cannot paper over a wallet-credit or maturity regression.
+python3 -c 'import sys; sys.exit(0 if abs(float(sys.argv[1]) - 50.0) < 1e-8 else 1)' "$CC_BAL" 2>/dev/null \
+    || fail "camlcoin getbalance at tip 101 = '$CC_BAL', expected exactly 50 BTC (one mature coinbase)"
 
 DEST=$(jget "$(cc_rpc getnewaddress '[]')" "d['result']")
 [[ "$DEST" == bcrt1* ]] || fail "camlcoin getnewaddress (dest) did not return a bcrt1 address: '$DEST'"
