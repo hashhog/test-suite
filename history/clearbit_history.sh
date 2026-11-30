@@ -157,7 +157,7 @@ mkdir -p "$DATADIR"
 
 # ── 2. Launch clearbit on regtest. ─────────────────────────────────────────
 log "launching clearbit (regtest) -> $LOGFILE"
-"$BIN" --regtest --datadir="$DATADIR" --port="$P2P_PORT" --rpcport="$RPC_PORT" \
+"$BIN" --regtest --datadir="$DATADIR" --port="$P2P_PORT" --rpcport="$RPC_PORT" --fallbackfee=0.0002 \
     >"$LOGFILE" 2>&1 &
 NODE_PID=$!
 log "node pid=$NODE_PID"
