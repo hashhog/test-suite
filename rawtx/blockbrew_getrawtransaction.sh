@@ -188,7 +188,7 @@ log "launching blockbrew (regtest) rpc=:$BB_RPC p2p=:$BB_P2P txindex=on -> $BB_L
 "$NODE_BIN" \
     -network=regtest -datadir="$BB_DATADIR" \
     -listen="127.0.0.1:${BB_P2P}" -rpcbind="127.0.0.1:${BB_RPC}" \
-    -maxoutbound=0 -nolisten -metricsport=0 -txindex \
+    -maxoutbound=0 -nolisten -metricsport=0 -txindex -fallbackfee=0.0002 \
     >"$BB_LOG" 2>&1 &
 BB_PID=$!
 log "blockbrew pid=$BB_PID"
