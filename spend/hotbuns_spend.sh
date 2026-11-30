@@ -169,7 +169,7 @@ log "launching hotbuns (regtest) rpc=:$RPC_PORT p2p=:$P2P_PORT -> $LOGFILE"
     cd "$NODE_DIR" || exit 1
     exec bun run src/index.ts \
         --network=regtest --datadir="$DATADIR" \
-        --port="$P2P_PORT" --rpcport="$RPC_PORT"
+        --port="$P2P_PORT" --rpcport="$RPC_PORT" --fallbackfee=0.0002
 ) >"$LOGFILE" 2>&1 &
 NODE_PID=$!
 log "node pid=$NODE_PID"
